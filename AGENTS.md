@@ -3,9 +3,9 @@
 ## Purpose
 
 `sqlitefs`: versioned, content-addressed filesystem where one SQLite file serves
-as both the repository and the mountable volume. Rust edition 2024. License:
-AGPL-3.0. Ships the `sqlitefs` binary, a library crate, a FUSE mount, a CLI and an
-Emacs dynamic module.
+as both the repository and the mountable volume. Rust edition 2024. Emacs 31.1 or
+newer for the Elisp frontend. License: AGPL-3.0. Ships the `sqlitefs` binary, a
+library crate, a FUSE mount, a CLI and an Emacs dynamic module.
 
 ## Layout
 
