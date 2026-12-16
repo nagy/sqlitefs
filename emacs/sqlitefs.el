@@ -1,10 +1,12 @@
 ;;; sqlitefs.el --- Browse sqlitefs repositories -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2026 Daniel Nagy
-;; SPDX-License-Identifier: AGPL-3.0-or-later
+;; Author: Daniel Nagy <danielnagy@posteo.de>
+;; Maintainer: Daniel Nagy <danielnagy@posteo.de>
 ;; Version: 0.1.0
 ;; Package-Requires: ((emacs "31.1"))
 ;; Homepage: https://github.com/nagy/sqlitefs
+;; SPDX-License-Identifier: AGPL-3.0-or-later
 ;; Keywords: files
 
 ;; Read-only browsing of sqlitefs repositories (single-file, versioned,
@@ -43,10 +45,10 @@
 
 (defcustom sqlitefs-module-path nil
   "Explicit path to the sqlitefs dynamic module (libsqlitefs.so).
-When nil, `sqlitefs--ensure-module' searches `load-path' for the
-library (the Nix-installed emacs-sqlitefs package puts the module
-next to this file), then falls back to the `target/{debug,release}'
-directories of a dev checkout."
+The Nix package pins this to the module built by the flake.  When nil,
+`sqlitefs--ensure-module' searches `load-path' for the library, then
+falls back to the `target/{debug,release}' directories of a dev
+checkout."
   :type '(choice (const :tag "auto" nil) file))
 
 (defvar-local sqlitefs--db nil)

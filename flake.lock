@@ -1,5 +1,20 @@
 {
   "nodes": {
+    "common": {
+      "locked": {
+        "lastModified": 1797279541,
+        "narHash": "sha256-Fq2TBYtbHjZ9s54XJCS4VcgAKJ6gzzM7kEQ/QxqC3Co=",
+        "owner": "nagy",
+        "repo": "common",
+        "rev": "b56ed9a3077b2d5fa7270d052f892223cabe2fbc",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nagy",
+        "repo": "common",
+        "type": "github"
+      }
+    },
     "crane": {
       "locked": {
         "lastModified": 1794962885,
@@ -66,6 +81,7 @@
     },
     "root": {
       "inputs": {
+        "common": "common",
         "crane": "crane",
         "flake-parts": "flake-parts",
         "nixpkgs": "nixpkgs",

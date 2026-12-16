@@ -57,8 +57,8 @@ sqlitefs mv repo.db docs docs-old
 * Emacs
 
 #+begin_src emacs-lisp
-;; module auto-located via load-path (Nix: nix run .#emacs-sqlitefs),
-;; or build it first: cargo build --features emacs
+;; the Nix package pins `sqlitefs-module-path'; in a dev checkout build
+;; it first (`cargo build --features emacs') and leave the path nil
 (require 'sqlitefs)
 
 (sqlitefs-dired "repo.db")                     ; dired-like browsing (main ref)

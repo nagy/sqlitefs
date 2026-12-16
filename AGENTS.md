@@ -33,17 +33,18 @@ library crate, a FUSE mount, a CLI and an Emacs dynamic module.
   `python3 -m http.server` for an offline read. Doctests run as `checks.doctests`.
 - `nix build .#sqlitefs-emacs` — the Emacs module cdylib.
 - `nix build .#emacs-sqlitefs` — the elisp package as `melpaBuild` installs it:
-  bytecode, autoloads and the `.so` in one elpa directory. The version carries
-  the flake source date (`0.1.0-unstable-YYYY-MM-DD`).
-- `nix fmt` — treefmt drives rustfmt, taplo and nixfmt. The rustfmt options are
-  CLI args in `flake.nix` (`max_width = 100`, `format_strings = true`,
-  `imports_granularity = "Crate"`, `group_imports = "StdExternalCrate"`).
-- `nix develop` — dev shell.
+  bytecode and autoloads; `sqlitefs-module-path` is pinned to the separate
+  `sqlitefs-emacs` build. The version carries the flake source date
+  (`0.1.0-unstable-YYYY-MM-DD`).
+- `nix fmt` — treefmt drives rustfmt, taplo and nixfmt through the shared
+  house formatter part.
+- `nix develop` — dev shell. `nix develop .#emacs` is the Elisp shell.
 - `cargo build --features emacs` — build the module into
   `target/debug/libsqlitefs.so`.
-- `emacs -Q --batch -l test/sqlitefs-test.el` — ERT suite in the dev shell.
-  It needs the module built with the feature first. `checks.lint` runs
-  checkdoc and package-lint over `emacs/*.el` and `test/*.el`.
+- `emacs -Q --batch -L emacs -l test/sqlitefs-test.el -f
+  ert-run-tests-batch-and-exit` — ERT suite in the dev shell. It needs the
+  binary and module built with the feature first. `checks.lint` runs checkdoc
+  and package-lint over `emacs/*.el` and `test/*.el`.
 
 ## Architecture
 
@@ -103,17 +104,17 @@ the doc first line. Add a catalog entry together with its `#[defun]`.
 
 The Elisp frontend `emacs/sqlitefs.el` holds `sqlitefs-dired`, a dired-like
 browser, `sqlitefs-visit`, a read-only file buffer, and `sqlitefs-show-refs`. It
-locates the module library through `load-path`, which the Nix package fills with
-the `.so` beside the elisp, and falls back to `target/{debug,release}` for a dev
-checkout.
+loads the module from `sqlitefs-module-path`, which the Nix package pins to the
+`sqlitefs-emacs` build; when nil it searches `load-path` and then
+`target/{debug,release}` for a dev checkout.
 
 The elisp package builds through `pkgs.emacsPackages.melpaBuild`. The recipe
 stages only `emacs/*.el`, and package-build strips the `emacs/` prefix, so the
 installed package root stays flat. package-build writes the `Package-Version`
 header from the recipe version, so the source keeps `;; Version: 0.1.0`. The
-module is a separate cargo build, so `postInstall` copies the `.so` into the
-elpa directory. The ERT suite runs as `installCheckPhase`, because elpa2nix
-compiles the elisp during install. `checks.lint` holds the checkdoc and
+module is a separate cargo build, so `postPatch` pins its store path in
+`sqlitefs-module-path`. The ERT suite runs in the package check phase;
+`checkInputs` supplies the CLI on `PATH`. `checks.lint` holds the checkdoc and
 package-lint gate.
 
 ### Snapshot model

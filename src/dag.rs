@@ -897,7 +897,7 @@ mod tests {
     fn test_decode_dir_links_empty() {
         let (data, _) = empty_dir();
         let links = decode_dir_links(&data).unwrap();
-        assert!(links.is_empty());
+        assert_eq!(links, Vec::new());
     }
 
     #[test]
@@ -1009,7 +1009,7 @@ mod tests {
         let (size, decoded, mode) = decode_file_manifest(&data).unwrap();
         assert_eq!(size, Some(0));
         assert_eq!(mode, Some(0o644));
-        assert!(decoded.is_empty());
+        assert_eq!(decoded, Vec::<[u8; 32]>::new());
     }
 
     #[test]

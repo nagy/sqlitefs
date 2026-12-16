@@ -2,11 +2,11 @@
 
 ;; Run from the repo root after building the module:
 ;;   cargo build --features emacs
-;;   emacs -Q --batch -l test/sqlitefs-test.el
+;;   emacs -Q --batch -L emacs -l test/sqlitefs-test.el \
+;;     -f ert-run-tests-batch-and-exit
 ;;
-;; Nix installCheck overrides the locations via env:
-;;   SQLITEFS_TEST_BIN     sqlitefs CLI binary
-;;   SQLITEFS_TEST_MODULE  libsqlitefs.so dynamic module
+;; Nix check supplies the CLI on PATH and pins `sqlitefs-module-path' to the
+;; built module.  SQLITEFS_TEST_BIN and SQLITEFS_TEST_MODULE override either.
 
 ;;; Code:
 
@@ -18,6 +18,11 @@
    (directory-file-name (file-name-directory load-file-name)))
   "Repo root: the directory that holds this test/ file.")
 
+(let ((emacs-dir (expand-file-name "emacs" sqlitefs-test-root)))
+  (when (file-directory-p emacs-dir)
+    (add-to-list 'load-path emacs-dir)))
+(require 'sqlitefs)
+
 (defconst sqlitefs-test-target-dir
   (file-name-as-directory
    (expand-file-name (concat (or (getenv "CARGO_TARGET_DIR") "target") "/debug")
@@ -25,10 +30,15 @@
 
 (defconst sqlitefs-test-bin
   (or (getenv "SQLITEFS_TEST_BIN")
-      (expand-file-name "sqlitefs" sqlitefs-test-target-dir)))
+      (let ((local (expand-file-name "sqlitefs" sqlitefs-test-target-dir)))
+        (and (file-executable-p local) local))
+      (executable-find "sqlitefs")))
 
 (defconst sqlitefs-test-module
   (or (getenv "SQLITEFS_TEST_MODULE")
+      (and (stringp sqlitefs-module-path)
+           (not (string-empty-p sqlitefs-module-path))
+           sqlitefs-module-path)
       (expand-file-name "libsqlitefs.so" sqlitefs-test-target-dir)))
 
 ;; Scratch repo: a fresh temp dir per run (the Nix sandbox cannot write
@@ -158,8 +168,6 @@
 (ert-deftest sqlitefs-elisp-visit-test ()
   (sqlitefs-test--setup)
   (sqlitefs-test--module)
-  (add-to-list 'load-path (expand-file-name "emacs" sqlitefs-test-root))
-  (require 'sqlitefs)
   (sqlitefs-visit sqlitefs-test-db "hello.txt" "main")
   (with-current-buffer "/sqlitefs:repo.db:hello.txt"
     (should (string= (buffer-string) "hello emacs\n"))
@@ -168,14 +176,10 @@
 (ert-deftest sqlitefs-elisp-dired-test ()
   (sqlitefs-test--setup)
   (sqlitefs-test--module)
-  (add-to-list 'load-path (expand-file-name "emacs" sqlitefs-test-root))
-  (require 'sqlitefs)
   (sqlitefs-dired sqlitefs-test-db)
   (with-current-buffer "*sqlitefs: repo.db*"
     (should (string-match "hello.txt" (buffer-string)))
     (should (string-match "sub" (buffer-string)))))
-
-(ert-run-tests-batch-and-exit)
 
 (provide 'sqlitefs-test)
 ;;; sqlitefs-test.el ends here

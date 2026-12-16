@@ -340,7 +340,7 @@ mod tests {
         let (size, hashes, mode) = dag::decode_file_manifest(&data).unwrap();
         assert_eq!(size, Some(0));
         assert_eq!(mode, Some(0o644));
-        assert!(hashes.is_empty());
+        assert_eq!(hashes, Vec::<[u8; 32]>::new());
         let _ = std::fs::remove_file(&path);
     }
 
@@ -653,7 +653,7 @@ mod cli_ro_tests {
         match crate::cli::resolve_ref_ro(&db, "main", "hello.txt").unwrap() {
             Node::File { size, manifest } => {
                 assert_eq!(size, 12);
-                assert!(!manifest.is_empty());
+                assert_ne!(manifest, Vec::new());
             }
             _ => panic!("hello.txt should be a file"),
         }
