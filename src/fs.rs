@@ -364,7 +364,35 @@ impl SqliteFs {
             v1_2025_cid: None,
         }
     }
+}
 
+/// Length in hex characters of a stored commit hash (36-byte `CIDv1`).
+const COMMIT_HASH_HEX_LEN: usize = 72;
+
+/// Decode a hex string into bytes, returning None for odd length or non-hex.
+fn hex_to_bytes(hex: &str) -> Option<Vec<u8>> {
+    if !hex.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok())
+        .collect()
+}
+
+/// Escape LIKE metacharacters so a prefix matches literally with `ESCAPE '\'`.
+fn escape_like(prefix: &str) -> String {
+    let mut escaped = String::with_capacity(prefix.len());
+    for ch in prefix.chars() {
+        if matches!(ch, '\\' | '%' | '_') {
+            escaped.push('\\');
+        }
+        escaped.push(ch);
+    }
+    escaped
+}
+
+impl SqliteFs {
     /// Resolve a hex hash prefix in `.sqlitefs/c/` to that commit's tree dir.
     pub fn resolve_hash_prefix(
         db: &rusqlite::Connection,
@@ -373,20 +401,33 @@ impl SqliteFs {
         hex_prefix: &str,
         parent: u64,
     ) -> Option<u64> {
-        // Match prefix against commit hashes. Use LIKE with the hex-encoded hash.
-        let mut stmt = db
-            .prepare(
-                "SELECT hash, tree_cid, timestamp FROM commits WHERE lower(hex(hash)) LIKE ?1 \
-                 ORDER BY timestamp DESC LIMIT 2",
-            )
-            .ok()?;
-        let rows: Vec<(Vec<u8>, Vec<u8>, i64)> = stmt
-            .query_map(rusqlite::params![format!("{hex_prefix}%")], |r| {
+        let hex_prefix = hex_prefix.to_ascii_lowercase();
+        let rows: Vec<(Vec<u8>, Vec<u8>, i64)> = if hex_prefix.len() == COMMIT_HASH_HEX_LEN {
+            let hash = hex_to_bytes(&hex_prefix)?;
+            let mut stmt = db
+                .prepare("SELECT hash, tree_cid, timestamp FROM commits WHERE hash = ?1 LIMIT 2")
+                .ok()?;
+            stmt.query_map(rusqlite::params![hash], |r| {
                 Ok((r.get(0)?, r.get(1)?, r.get(2)?))
             })
             .ok()?
             .filter_map(Result::ok)
-            .collect();
+            .collect()
+        } else {
+            let pattern = format!("{}%", escape_like(&hex_prefix));
+            let mut stmt = db
+                .prepare(
+                    "SELECT hash, tree_cid, timestamp FROM commits WHERE lower(hex(hash)) LIKE ?1 \
+                     ESCAPE '\\' ORDER BY timestamp DESC LIMIT 2",
+                )
+                .ok()?;
+            stmt.query_map(rusqlite::params![pattern], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
+            .ok()?
+            .filter_map(Result::ok)
+            .collect()
+        };
         if rows.len() != 1 {
             return None; // ambiguous or not found
         }

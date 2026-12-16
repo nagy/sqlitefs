@@ -18,11 +18,11 @@ mod tests {
 
     use crate::{
         cdc,
-        cli::{init_repo, list_refs, rebuild_index},
+        cli::{hex_cid, init_repo, list_refs, rebuild_index},
         dag,
         fs::{
-            Entry, ROOT_INODE, SNAPSHOT_REFS_INODE, SqliteFs, store_empty_manifest,
-            store_file_manifest,
+            Entry, InoGen, ROOT_INODE, SNAPSHOT_HASH_INODE, SNAPSHOT_REFS_INODE, SqliteFs,
+            store_empty_manifest, store_file_manifest,
         },
     };
 
@@ -522,6 +522,41 @@ mod tests {
             Err(libc::EEXIST)
         );
 
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn test_resolve_hash_prefix_full_lookup_and_escaping() {
+        let path = temp_db_path("hash_prefix.db");
+        init_repo(&path).unwrap();
+        let db = rusqlite::Connection::open(&path).unwrap();
+        let tree_cid: Vec<u8> = db
+            .query_row("SELECT tree_cid FROM commits LIMIT 1", [], |r| r.get(0))
+            .unwrap();
+        let hash_a = vec![0xabu8; 36];
+        let hash_b = vec![0xcdu8; 36];
+        for hash in [&hash_a, &hash_b] {
+            db.execute(
+                "INSERT INTO commits (hash, parent, tree_cid, timestamp) VALUES (?1, NULL, ?2, \
+                 1234)",
+                rusqlite::params![hash, &tree_cid],
+            )
+            .unwrap();
+        }
+
+        let mut ino_gen = InoGen::default();
+        let mut entries = HashMap::new();
+        let resolve = |hex: &str, ino_gen: &mut InoGen, entries: &mut HashMap<u64, Entry>| {
+            SqliteFs::resolve_hash_prefix(&db, ino_gen, entries, hex, SNAPSHOT_HASH_INODE)
+        };
+
+        // Full hashes resolve even when both commits share one timestamp.
+        assert!(resolve(&hex_cid(&hash_a), &mut ino_gen, &mut entries).is_some());
+        assert!(resolve(&hex_cid(&hash_b), &mut ino_gen, &mut entries).is_some());
+        // A unique prefix resolves; LIKE metacharacters match literally, not as wildcards.
+        assert!(resolve("a", &mut ino_gen, &mut entries).is_some());
+        assert!(resolve("a%b", &mut ino_gen, &mut entries).is_none());
+        assert!(resolve("a_b", &mut ino_gen, &mut entries).is_none());
         let _ = std::fs::remove_file(&path);
     }
 
