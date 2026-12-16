@@ -102,6 +102,11 @@ The catalog in `emacs_module.rs` is the single source of truth for the API
 surface, and the ERT parity test pins every entry through `fboundp`, arity and
 the doc first line. Add a catalog entry together with its `#[defun]`.
 
+Every failing defun signals `sqlitefs-error`, a child of `error` registered at
+module init with message `"sqlitefs error"`. On Emacs 31+, create shared
+symbols and keywords with `env.call("intern", ...)` and a Lisp string; raw
+`Env::intern` misses the global obarray (`"nil"` is safe).
+
 The Elisp frontend `emacs/sqlitefs.el` holds `sqlitefs-dired`, a dired-like
 browser, `sqlitefs-visit`, a read-only file buffer, and `sqlitefs-show-refs`. It
 loads the module from `sqlitefs-module-path`, which the Nix package pins to the

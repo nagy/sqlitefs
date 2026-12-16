@@ -159,11 +159,31 @@
       (should (string-prefix-p "bafy" cid))
       (should (numberp ts)))))
 
+(ert-deftest sqlitefs-module-error-condition-test ()
+  (sqlitefs-test--setup)
+  (sqlitefs-test--module)
+  (should (eq (car (get 'sqlitefs-error 'error-conditions)) 'sqlitefs-error))
+  (should (memq 'error (get 'sqlitefs-error 'error-conditions)))
+  (should (equal (get 'sqlitefs-error 'error-message) "sqlitefs error"))
+  ;; The signaled symbol is the global one, not a private module symbol.
+  (let ((err (condition-case e
+                 (sqlitefs-read "/nonexistent" "x" "main")
+               (sqlitefs-error e))))
+    (should (eq (car err) (intern "sqlitefs-error")))
+    (should (stringp (cadr err))))
+  ;; Child of error: generic handlers keep catching it.
+  (should (eq (car (condition-case e
+                       (sqlitefs-read "/nonexistent" "x" "main")
+                     (error e)))
+              'sqlitefs-error)))
+
 (ert-deftest sqlitefs-module-errors-test ()
   (sqlitefs-test--setup)
   (sqlitefs-test--module)
-  (should-error (sqlitefs-read sqlitefs-test-db "nope" "main"))
-  (should-error (sqlitefs-ls sqlitefs-test-db "/hello.txt" "main")))
+  (should-error (sqlitefs-refs "/nonexistent") :type 'sqlitefs-error)
+  (should-error (sqlitefs-read sqlitefs-test-db "nope" "main") :type 'sqlitefs-error)
+  (should-error (sqlitefs-ls sqlitefs-test-db "/hello.txt" "main") :type 'sqlitefs-error)
+  (should-error (sqlitefs-log sqlitefs-test-db "nope") :type 'sqlitefs-error))
 
 (ert-deftest sqlitefs-elisp-visit-test ()
   (sqlitefs-test--setup)
